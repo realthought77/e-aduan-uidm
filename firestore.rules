@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1) PENTADBIR: akses penuh (baca, ubah apa sahaja, padam).
+    //    Emel mesti sama tepat dengan akaun di Firebase Authentication (huruf kecil).
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in [
+          'mohd_nasir@pmm.edu.my',   // MOHD NASIR BIN ISMAIL
+          'hasan@pmm.edu.my'         // HASAN BIN YUSOF @ TALIP
+        ];
+    }
+
+    // 2) PEGAWAI UIDM: boleh baca aduan, tukar status, isi Tindakan UIDM dan padam laporan.
+    //    Tambah emel setiap pegawai di sini (satu emel dalam satu petikan, asingkan dengan koma).
+    function isPegawai() {
+      // Belum ada pegawai biasa. Untuk menambah, ganti 'return false;' dengan:
+      // return request.auth != null && request.auth.token.email in ['emel1@pmm.edu.my', 'emel2@pmm.edu.my'];
+      return false;
+    }
+
+    function isStaf() { return isAdmin() || isPegawai(); }
+
+    match /aduan/{id} {
+      // Orang awam hanya boleh MENGHANTAR aduan baharu, tidak boleh baca
+      allow create: if request.resource.data.keys().hasOnly(
+            ['rujukan','nama','noTel','tarikhAduan','jabatan','jabatanLain','jenis','jenisLain','lokasi','catatan','gambar','status','masa'])
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 0 && request.resource.data.nama.size() <= 100
+        && request.resource.data.noTel is string && request.resource.data.noTel.matches('^0[1-9][0-9]{7,9}$')
+        && request.resource.data.tarikhAduan is string && request.resource.data.tarikhAduan.size() == 10
+        && request.resource.data.jabatan is string
+        && request.resource.data.jabatan.size() > 0 && request.resource.data.jabatan.size() <= 40
+        && request.resource.data.jabatanLain is string && request.resource.data.jabatanLain.size() <= 80
+        && request.resource.data.jenis is string && request.resource.data.jenis.size() <= 40
+        && request.resource.data.lokasi is string
+        && request.resource.data.lokasi.size() > 0 && request.resource.data.lokasi.size() <= 150
+        && request.resource.data.catatan is string && request.resource.data.catatan.size() <= 500
+        && request.resource.data.gambar is string && request.resource.data.gambar.size() < 700000
+        && request.resource.data.status == 'Dalam proses';
+      // Pentadbir dan pegawai boleh baca
+      allow read: if isStaf();
+      // Pentadbir boleh ubah apa sahaja. Pegawai hanya boleh ubah status dan Tindakan UIDM, serta memadam laporan.
+      allow update: if isAdmin()
+        || (isPegawai() && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status','tindakan','tindakanOleh','tindakanMasa','kemaskini']));
+      allow delete: if isStaf();
+    }
+
+    // Semakan status oleh pelapor: boleh baca SATU dokumen jika tahu nombor rujukan, tidak boleh senaraikan
+    match /status/{rujukan} {
+      allow get: if true;
+      allow list: if isStaf();
+      allow create: if isStaf() || (request.resource.data.keys().hasOnly(['status','jenis','masa','tarikhAduan'])
+        && request.resource.data.status == 'Dalam proses'
+        && request.resource.data.jenis is string && request.resource.data.jenis.size() <= 80);
+      allow update: if isAdmin()
+        || (isPegawai() && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status','jenis','tindakan','kemaskini']));
+      allow delete: if isStaf();
+    }
+  }
+}
