@@ -40,6 +40,7 @@ dialog::backdrop{background:rgba(2,8,20,.78)}
 .dash .dpb{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 .dash .dpb .btndel{margin:0;background:#D92D3A;color:#fff;border-color:transparent}
 .dash .dpb .ghost{margin:0;min-height:40px;padding:0 20px;border-radius:999px;border:1px solid var(--dborder);background:var(--dcard);color:var(--dtext);font:600 14px Manrope,system-ui,sans-serif;cursor:pointer}
+.dash .pill.prim{background:var(--dpill);color:var(--dpilltx);border-color:transparent;box-shadow:0 0 26px var(--dglow)}
 [hidden]{display:none!important}
 
 .dash{--dbg1:#040A18;--dbg2:#08204A;--dcard:rgba(255,255,255,.055);--dborder:rgba(130,175,255,.22);--dline:rgba(130,175,255,.20);--dtext:#EAF2FF;--dmuted:#93A9CB;--dacc:#3D8BFF;--dacc2:#7CC4FF;--dglow:rgba(61,139,255,.38);--dwtx:#FCD34D;--dotx:#6EE7B7;--dopt:#0B1F3F;--dpill:linear-gradient(135deg,#3D8BFF,#7CC4FF);--dpilltx:#04122B;--derr:#FF9FA0;color-scheme:dark;position:relative;overflow:hidden;border-radius:30px;padding:24px 20px 32px;color:var(--dtext);font-family:Manrope,"Plus Jakarta Sans",system-ui,sans-serif;font-weight:400;font-size:16px;line-height:1.5;text-align:left;
@@ -147,7 +148,7 @@ dialog::backdrop{background:rgba(2,8,20,.78)}
       <div>
         <h1 class="d-title">Dashboard<br>Aduan UIDM</h1>
         <p class="d-sub">Pantau, tapis dan selesaikan aduan kerosakan peralatan multimedia Politeknik Merlimau.</p>
-        <div class="csvrow"><button class="csv" id="csvY" type="button">Muat turun CSV</button><button class="csv alt" id="csvA" type="button">CSV semua tahun</button><button class="csv alt" id="csvF" type="button">CSV paparan semasa</button></div>
+        <div class="csvrow"><a class="pill prim" href="./" id="heroBuat">Buat aduan baharu <span class="go" aria-hidden="true">+</span></a><button class="csv" id="csvY" type="button">Muat turun CSV</button><button class="csv alt" id="csvA" type="button">CSV semua tahun</button><button class="csv alt" id="csvF" type="button">CSV paparan semasa</button></div>
       </div>
       <div class="kpis">
         <div class="kpi"><span class="kl">Jumlah aduan</span><b id="kTot">0</b><span class="ks" id="tot"></span></div>

@@ -1,5 +1,5 @@
 // Service worker Aduan UIDM. Naikkan VERSI setiap kali anda menukar fail aplikasi.
-const VERSI = "uidm-v19";
+const VERSI = "uidm-v20";
 const SHELL = ["./", "index.html", "config.js", "manifest.json",
   "images/latar-1.jpg", "images/latar-2.jpg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 
