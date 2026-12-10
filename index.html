@@ -27,6 +27,14 @@ body{margin:0;padding:14px;background:var(--pg);font-family:Manrope,system-ui,sa
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0B1F3F;color:#EAF2FF;border:1px solid rgba(130,175,255,.4);border-radius:999px;padding:10px 20px;font:600 14px Manrope,system-ui,sans-serif;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 .dash .tind-box{margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--dcard);border:1px solid var(--dborder)}
 .dash .stat .tind-box p{margin:6px 0 0;white-space:pre-wrap;min-height:44px}
+.dash .tools #cariS{flex:1 1 220px;min-width:0;width:auto}
+.dash #listS{display:grid;gap:12px}
+.dash .pitem{padding:16px;border-radius:20px;background:var(--dcard);border:1px solid var(--dborder)}
+.dash .pitem .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.dash .pitem strong{font-size:17px;font-weight:600}
+.dash .pitem .m{color:var(--dmuted);font-size:13px;overflow-wrap:anywhere;margin-top:3px}
+.dash .pitem .tn{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--dcard);border:1px solid var(--dborder);font-size:14px;white-space:pre-wrap}
+@media (max-width:420px){.dash .tabs button{font-size:13px;padding:0 4px}}
 [hidden]{display:none!important}
 :root{--foto1:url(images/latar-1.jpg);--foto2:url(images/latar-2.jpg)}
 
@@ -189,7 +197,7 @@ body{margin:0;padding:14px;background:var(--pg);font-family:Manrope,system-ui,sa
     <p class="iosnote" id="iosNote" hidden>Untuk pasang di iPhone: ketik butang <b>Kongsi</b>, kemudian <b>Tambah ke Skrin Utama</b>.</p>
   </div>
   <div class="offline" id="offBanner" role="status" hidden>Anda sedang luar talian. Aduan hanya boleh dihantar apabila ada sambungan internet.</div>
-  <div class="tabs" role="tablist"><button type="button" role="tab" id="tabHantar" aria-selected="true">Hantar aduan</button><button type="button" role="tab" id="tabSemak" aria-selected="false">Semak status</button></div>
+  <div class="tabs" role="tablist"><button type="button" role="tab" id="tabHantar" aria-selected="true">Hantar aduan</button><button type="button" role="tab" id="tabSemak" aria-selected="false">Semak status</button><button type="button" role="tab" id="tabSenarai" aria-selected="false">Senarai aduan</button></div>
   <div class="glass" id="cardHantar">
     <div id="cfgBanner" class="banner" hidden>Mod pratonton: Firebase belum disambungkan, jadi aduan tidak disimpan. Isi nilai Firebase dalam fail <code>config.js</code>.</div>
     <form id="form" novalidate>
@@ -265,6 +273,12 @@ body{margin:0;padding:14px;background:var(--pg);font-family:Manrope,system-ui,sa
     </div>
     <button type="button" class="send" id="btnSemak">Semak status</button>
     <div id="hasil" aria-live="polite"></div>
+  </section>
+  <section class="glass" id="senarai" hidden>
+    <div class="ph"><div><span class="kl">Telus</span><div class="gt">Senarai aduan</div></div><button class="csv alt" id="muatSemula" type="button">Muat semula</button></div>
+    <p class="d-sub" style="margin:0 0 14px">Senarai ini hanya menunjukkan jenis kerosakan, lokasi, jabatan atau unit, tarikh, status dan tindakan UIDM. Nama, nombor telefon dan gambar pelapor tidak dipaparkan.</p>
+    <div class="tools"><input type="search" id="cariS" placeholder="Cari jenis, lokasi, jabatan atau rujukan" aria-label="Cari aduan" autocomplete="off"><select id="fStatusS" aria-label="Tapis status"><option value="">Semua status</option><option>Dalam proses</option><option>Selesai</option></select></div>
+    <div id="listS" aria-live="polite"></div><div class="err" id="e-senarai" role="alert"></div>
   </section>
   <footer class="foot">Politeknik Merlimau Melaka<br>KM2.5, Jalan Merlimau-Jasin, 77300 Merlimau, Melaka<br><a href="https://sites.google.com/pmm.edu.my/digital/home" target="_blank" rel="noopener">Anjung Digital PMM</a></footer>
 </main>
@@ -395,7 +409,7 @@ $("form").addEventListener("submit", async ev => {
         catatan: $("catatan").value.trim(), gambar,
         status: "Dalam proses", masa: F.f.serverTimestamp()
       });
-      b.set(f.doc(F.db, "status", ref), { status: "Dalam proses", jenis: v.jenis === "Lain-lain" && v.jenisLain ? v.jenisLain : v.jenis, tarikhAduan: v.tarikh, masa: f.serverTimestamp() });
+      b.set(f.doc(F.db, "status", ref), { status: "Dalam proses", jenis: v.jenis === "Lain-lain" && v.jenisLain ? v.jenisLain : v.jenis, lokasi: v.lokasi, jabatan: v.jabatan === "Lain-lain" && v.jabLain ? v.jabLain : v.jabatan, tarikhAduan: v.tarikh, masa: f.serverTimestamp() });
       await b.commit();
     } else { await new Promise(r => setTimeout(r, 600)); console.log("Pratonton:", { ref, ...v }); }
     $("refNo").textContent = ref; $("doneTkh").textContent = "Tarikh aduan: " + fmtTkh(v.tarikh); $("noRuj").value = ref; try { localStorage.setItem("uidm-ruj", ref); } catch (e) {}
@@ -417,11 +431,49 @@ const NORM = s => s === "Selesai" ? "Selesai" : "Dalam proses";
 const elm = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const tkh = x => { const d = x && x.toDate ? x.toDate() : (x ? new Date(x) : null); return d && !isNaN(d) ? d.toLocaleString("ms-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; };
 function tab(n){
-  const s = n === "semak"; $("cardHantar").hidden = s; $("semak").hidden = !s;
-  $("tabHantar").setAttribute("aria-selected", String(!s)); $("tabSemak").setAttribute("aria-selected", String(s));
+  const t = { hantar: ["cardHantar", "tabHantar"], semak: ["semak", "tabSemak"], senarai: ["senarai", "tabSenarai"] };
+  Object.keys(t).forEach(k => { $(t[k][0]).hidden = k !== n; $(t[k][1]).setAttribute("aria-selected", String(k === n)); });
+  if (n === "senarai") muatSenarai();
 }
 $("tabHantar").onclick = () => tab("hantar");
 $("tabSemak").onclick = () => { tab("semak"); $("noRuj").focus(); };
+$("tabSenarai").onclick = () => tab("senarai");
+async function ambilSenarai(){
+  const F = await getFb();
+  if (!F) return [{ rujukan: "UIDM-20261120-CONTOH1", jenis: "Pratonton", lokasi: "Firebase belum disambungkan", status: "Dalam proses", tarikhAduan: hariIni(), masa: Date.now() }];
+  const f = F.f, s = await f.getDocs(f.query(f.collection(F.db, "status"), f.orderBy("masa", "desc"), f.limit(150)));
+  return s.docs.map(d => ({ rujukan: d.id, ...d.data() }));
+}
+let dataS = [];
+const tmS = x => x && x.toDate ? x.toDate().getTime() : (x ? new Date(x).getTime() : 0);
+async function muatSenarai(){
+  $("e-senarai").textContent = "";
+  try { dataS = await ambilSenarai(); paparS(); }
+  catch (err) { console.error(err); $("e-senarai").textContent = err && err.message === "nodb" ? "Anda perlu log masuk akaun Claude untuk melihat senarai." : "Senarai tidak dapat dimuatkan. Semak sambungan internet dan cuba lagi."; }
+}
+function paparS(){
+  const q = $("cariS").value.trim().toLowerCase().split(/\s+/).filter(Boolean), fs = $("fStatusS").value, box = $("listS");
+  const list = dataS.filter(r => (!fs || NORM(r.status) === fs) && q.every(w => [r.jenis, r.lokasi, r.jabatan, r.rujukan, r.tindakan].join(" ").toLowerCase().includes(w)))
+    .sort((a, b) => ((NORM(a.status) === "Selesai") - (NORM(b.status) === "Selesai")) || String(b.tarikhAduan || "").localeCompare(String(a.tarikhAduan || "")) || (tmS(b.masa) - tmS(a.masa)));
+  box.textContent = "";
+  if (!list.length) { box.append(elm("p", "m", dataS.length ? "Tiada aduan yang sepadan." : "Belum ada aduan.")); return; }
+  let sudah = false;
+  list.forEach((r, i) => {
+    const sel = NORM(r.status) === "Selesai";
+    if (sel && i > 0 && !sudah) box.append(elm("div", "sep", "Aduan selesai"));
+    if (sel) sudah = true;
+    const el = elm("article", "pitem"), top = elm("div", "top"), h = elm("div");
+    h.append(elm("strong", "", r.jenis || "-"), elm("span", "badge s-" + (sel ? "Selesai" : "Dalam"), sel ? "Selesai" : "Dalam proses"));
+    top.append(h, elm("span", "m", r.tarikhAduan ? fmtTkh(r.tarikhAduan) : tkh(r.masa)));
+    el.append(top);
+    const lok = [r.lokasi, r.jabatan ? "Jabatan / Unit: " + r.jabatan : ""].filter(Boolean).join(" | ");
+    if (lok) el.append(elm("div", "m", lok));
+    el.append(elm("div", "m", "Rujukan: " + r.rujukan));
+    if (r.tindakan) { const t = elm("div", "tn"); t.append(elm("div", "kl", "Tindakan UIDM"), elm("div", "", r.tindakan)); el.append(t); }
+    box.append(el);
+  });
+}
+$("cariS").addEventListener("input", paparS); $("fStatusS").addEventListener("change", paparS); $("muatSemula").onclick = muatSenarai;
 try { const r = localStorage.getItem("uidm-ruj"); if (r) $("noRuj").value = r; } catch (e) {}
 async function semakStatus(){
   const ref = $("noRuj").value.trim().toUpperCase(), box = $("hasil"); box.textContent = ""; $("e-ruj").textContent = "";
