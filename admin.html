@@ -148,7 +148,7 @@ dialog::backdrop{background:rgba(2,8,20,.78)}
       <div>
         <h1 class="d-title">Dashboard<br>Aduan UIDM</h1>
         <p class="d-sub">Pantau, tapis dan selesaikan aduan kerosakan peralatan multimedia Politeknik Merlimau.</p>
-        <div class="csvrow"><a class="pill prim" href="./" id="heroBuat">Buat aduan baharu <span class="go" aria-hidden="true">+</span></a><button class="csv" id="csvY" type="button">Muat turun CSV</button><button class="csv alt" id="csvA" type="button">CSV semua tahun</button><button class="csv alt" id="csvF" type="button">CSV paparan semasa</button><button class="csv alt" id="segerak" type="button">Segerak senarai awam</button></div>
+        <div class="csvrow"><a class="pill prim" href="./" id="heroBuat">Buat aduan baharu <span class="go" aria-hidden="true">+</span></a><button class="csv" id="csvY" type="button">Muat turun CSV</button><button class="csv alt" id="csvA" type="button">CSV semua tahun</button><button class="csv alt" id="csvF" type="button">CSV paparan semasa</button><button class="csv alt" id="segerak" type="button">Kemaskini senarai aduan</button></div>
       </div>
       <div class="kpis">
         <div class="kpi"><span class="kl">Jumlah aduan</span><b id="kTot">0</b><span class="ks" id="tot"></span></div>
@@ -317,8 +317,8 @@ $("segerak").onclick = async () => {
       lst.slice(i, i + 400).forEach(r => { n++; bt.set(doc(db, "status", r.rujukan), { status: NORM(r.status), jenis: (r.jenis === "Lain-lain" && r.jenisLain ? r.jenisLain : r.jenis) || "", lokasi: r.lokasi || "", jabatan: (r.jabatan === "Lain-lain" && r.jabatanLain ? r.jabatanLain : r.jabatan) || "", tarikhAduan: r.tarikhAduan || "", masa: r.masa || serverTimestamp(), tindakan: r.tindakan || "" }, { merge: true }); });
       await bt.commit();
     }
-    toast("Senarai awam disegerakkan (" + n + " aduan)");
-  } catch (e) { toast(e && e.code === "permission-denied" ? "Penyegerakan gagal: tiada kebenaran" : "Penyegerakan gagal"); }
+    toast("Senarai aduan dikemas kini (" + n + " aduan)");
+  } catch (e) { toast(e && e.code === "permission-denied" ? "Kemas kini gagal: tiada kebenaran" : "Kemas kini senarai gagal"); }
 };
 $("tetap").onclick = () => { $("fJab").value = ""; $("dari").value = ""; $("hingga").value = ""; $("cari").value = ""; $("flt").value = ""; render(); };
 $("big").onclick = () => $("dlg").close();
