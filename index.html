@@ -35,6 +35,13 @@ body{margin:0;padding:14px;background:var(--pg);font-family:Manrope,system-ui,sa
 .dash .pitem .m{color:var(--dmuted);font-size:13px;overflow-wrap:anywhere;margin-top:3px}
 .dash .pitem .tn{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--dcard);border:1px solid var(--dborder);font-size:14px;white-space:pre-wrap}
 @media (max-width:420px){.dash .tabs button{font-size:13px;padding:0 4px}}
+.dash .tg{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.dash .tg img{width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--dborder);cursor:zoom-in;display:block}
+.dash dialog.dlgp{position:fixed;inset:0;margin:auto;z-index:100;height:fit-content;background:var(--dbg2);color:var(--dtext);border:1px solid var(--dborder);border-radius:24px;padding:18px;width:min(92vw,520px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.dash dialog.dlgp::backdrop{background:rgba(2,8,20,.78)}
+.dash dialog.dlgp img{width:100%;border-radius:14px;display:block}
+.dash .dpb{display:flex;justify-content:flex-end;margin-top:12px}
+.dash .dpb .ghost{min-height:40px;padding:0 20px;border-radius:999px;border:1px solid var(--dborder);background:var(--dcard);color:var(--dtext);font:600 14px Manrope,system-ui,sans-serif;cursor:pointer}
 [hidden]{display:none!important}
 :root{--foto1:url(images/latar-1.jpg);--foto2:url(images/latar-2.jpg)}
 
@@ -280,6 +287,7 @@ body{margin:0;padding:14px;background:var(--pg);font-family:Manrope,system-ui,sa
     <div class="tools"><input type="search" id="cariS" placeholder="Cari jenis, lokasi, jabatan atau rujukan" aria-label="Cari aduan" autocomplete="off"><select id="fStatusS" aria-label="Tapis status"><option value="">Semua status</option><option>Dalam proses</option><option>Selesai</option></select></div>
     <div id="listS" aria-live="polite"></div><div class="err" id="e-senarai" role="alert"></div>
   </section>
+  <dialog id="dlgFoto" class="dlgp" aria-label="Gambar tindakan UIDM"><img id="fotoBesar" alt="Gambar tindakan UIDM"><div class="dpb"><button type="button" class="ghost" id="fotoTutup">Tutup</button></div></dialog>
   <footer class="foot">Politeknik Merlimau Melaka<br>KM2.5, Jalan Merlimau-Jasin, 77300 Merlimau, Melaka<br><a href="https://sites.google.com/pmm.edu.my/digital/home" target="_blank" rel="noopener">Anjung Digital PMM</a></footer>
 </main>
 
@@ -438,6 +446,13 @@ function tab(n){
 $("tabHantar").onclick = () => tab("hantar");
 $("tabSemak").onclick = () => { tab("semak"); $("noRuj").focus(); };
 $("tabSenarai").onclick = () => tab("senarai");
+$("fotoTutup").onclick = () => $("dlgFoto").close();
+$("dlgFoto").addEventListener("click", e => { if (e.target === $("dlgFoto")) $("dlgFoto").close(); });
+async function ambilFoto(ref){
+  const F = await getFb(); if (!F) return [];
+  const s = await F.f.getDoc(F.f.doc(F.db, "tindakan_foto", ref));
+  return s.exists() ? (s.data().gambar || []) : [];
+}
 async function ambilSenarai(){
   const F = await getFb();
   if (!F) return [{ rujukan: "UIDM-20261120-CONTOH1", jenis: "Pratonton", lokasi: "Firebase belum disambungkan", status: "Dalam proses", tarikhAduan: hariIni(), masa: Date.now() }];
@@ -469,6 +484,7 @@ function paparS(){
     const lok = [r.lokasi, r.jabatan ? "Jabatan / Unit: " + r.jabatan : ""].filter(Boolean).join(" | ");
     if (lok) el.append(elm("div", "m", lok));
     el.append(elm("div", "m", "Rujukan: " + r.rujukan));
+    if (r.jumlahGambar > 0) el.append(elm("div", "m", "Gambar tindakan: " + r.jumlahGambar + " (lihat melalui tab Semak status)"));
     if (r.tindakan) { const t = elm("div", "tn"); t.append(elm("div", "kl", "Tindakan UIDM"), elm("div", "", r.tindakan)); el.append(t); }
     box.append(el);
   });
@@ -488,6 +504,10 @@ async function semakStatus(){
     const dl = elm("dl"); [["Nombor rujukan", ref], ["Jenis kerosakan", d.jenis || ""], ["Tarikh aduan", d.tarikhAduan ? fmtTkh(d.tarikhAduan) : tkh(d.masa)], ["Kemas kini terakhir", tkh(d.kemaskini)]]
       .forEach(([k, v]) => { if (v) { dl.append(elm("dt", "", k), elm("dd", "", v)); } });
     const tn = elm("div", "tind-box"); tn.append(elm("div", "kl", "Tindakan UIDM"), elm("p", "", d.tindakan || "")); c.append(dl, tn); box.append(c);
+    if (d.jumlahGambar > 0) {
+      const g = elm("div", "tg"); tn.append(elm("div", "kl", "Gambar tindakan"), g);
+      ambilFoto(ref).then(a => a.forEach(u => { if (typeof u === "string" && u.startsWith("data:image/")) { const im = new Image(); im.src = u; im.alt = "Gambar tindakan UIDM"; im.onclick = () => { $("fotoBesar").src = u; $("dlgFoto").showModal(); }; g.append(im); } })).catch(() => {});
+    }
   } catch (err) {
     console.error(err);
     $("e-ruj").textContent = err && err.message === "nodb" ? "Anda perlu log masuk akaun Claude untuk menyemak status." : "Semakan tidak berjaya. Semak sambungan internet dan cuba lagi.";

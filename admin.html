@@ -41,6 +41,12 @@ dialog::backdrop{background:rgba(2,8,20,.78)}
 .dash .dpb .btndel{margin:0;background:#D92D3A;color:#fff;border-color:transparent}
 .dash .dpb .ghost{margin:0;min-height:40px;padding:0 20px;border-radius:999px;border:1px solid var(--dborder);background:var(--dcard);color:var(--dtext);font:600 14px Manrope,system-ui,sans-serif;cursor:pointer}
 .dash .pill.prim{background:var(--dpill);color:var(--dpilltx);border-color:transparent;box-shadow:0 0 26px var(--dglow)}
+.dash .tg{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.dash .tg .th{position:relative;width:72px;height:72px}
+.dash .tg img{width:72px;height:72px;object-fit:cover;border-radius:12px;border:1px solid var(--dborder);cursor:zoom-in;display:block}
+.dash .tg .x{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;border:0;background:#D92D3A;color:#fff;font:700 15px/24px Manrope,system-ui,sans-serif;cursor:pointer;padding:0}
+.dash .btnsm.alt{background:var(--dcard);color:var(--dtext);border:1px solid var(--dborder);box-shadow:none}
+.dash .gnote{color:var(--dmuted);font-size:12px;margin-top:6px}
 [hidden]{display:none!important}
 
 .dash{--dbg1:#040A18;--dbg2:#08204A;--dcard:rgba(255,255,255,.055);--dborder:rgba(130,175,255,.22);--dline:rgba(130,175,255,.20);--dtext:#EAF2FF;--dmuted:#93A9CB;--dacc:#3D8BFF;--dacc2:#7CC4FF;--dglow:rgba(61,139,255,.38);--dwtx:#FCD34D;--dotx:#6EE7B7;--dopt:#0B1F3F;--dpill:linear-gradient(135deg,#3D8BFF,#7CC4FF);--dpilltx:#04122B;--derr:#FF9FA0;color-scheme:dark;position:relative;overflow:hidden;border-radius:30px;padding:24px 20px 32px;color:var(--dtext);font-family:Manrope,"Plus Jakarta Sans",system-ui,sans-serif;font-weight:400;font-size:16px;line-height:1.5;text-align:left;
@@ -212,6 +218,14 @@ const arsip = el => {
   el.addEventListener("click", e => { if (el._awal) { e.preventDefault(); e.stopPropagation(); el._awal = false; el.classList.add("buka"); } }, true);
   el.addEventListener("focusin", () => { if (!el._awal) el.classList.add("buka"); });
 };
+const drafG = {};
+const mampatG = (file, sisi, q) => new Promise((res, rej) => {
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => { const k = Math.min(1, sisi / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", q)); };
+  img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("bad")); };
+  img.src = url;
+});
+const gambarKecil = async f => { let d = await mampatG(f, 640, 0.6); if (d.length > 110000) d = await mampatG(f, 480, 0.5); if (d.length > 140000) throw new Error("besar"); return d; };
 const mintaPadam = (r, onYes) => {
   $("dpInfo").textContent = [r.rujukan, r.jenis === "Lain-lain" && r.jenisLain ? r.jenisLain : r.jenis, r.lokasi, r.nama].filter(Boolean).join(" | ");
   $("dpBatal").onclick = () => $("dlgPadam").close();
@@ -370,20 +384,43 @@ function render(){
     };
     const ta = mk("textarea", "tind"), lt = mk("label", "kl lt", "Tindakan UIDM (diisi oleh pegawai UIDM)"); ta.id = "tind-" + r.id; lt.htmlFor = ta.id; ta.maxLength = 500;
     ta.value = draf[r.id] !== undefined ? draf[r.id] : (r.tindakan || ""); ta.oninput = () => { draf[r.id] = ta.value; };
+
+    let arr = drafG[r.id] !== undefined ? drafG[r.id] : (r.tindakanGambar || []).slice();
+    const gl = mk("label", "kl lt", "Gambar tindakan atau peralatan yang diganti (maksimum 2, saiz kecil)"), gw = mk("div", "tg");
+    const fi = mk("input"); fi.type = "file"; fi.accept = "image/*"; fi.hidden = true;
+    const ab = mk("button", "btnsm alt", "Tambah gambar"); ab.type = "button"; ab.onclick = () => { if (arr.length >= 2) { toast("Maksimum 2 gambar"); return; } fi.click(); };
+    const paparG = () => {
+      gw.textContent = "";
+      arr.forEach((u, k) => {
+        const th = mk("div", "th"), im = new Image(); im.src = u; im.alt = "Gambar tindakan " + (k + 1); im.onclick = () => { $("big").src = u; $("dlg").showModal(); };
+        const x = mk("button", "x", "\u00d7"); x.type = "button"; x.setAttribute("aria-label", "Buang gambar"); x.onclick = () => { arr.splice(k, 1); drafG[r.id] = arr; paparG(); };
+        th.append(im, x); gw.append(th);
+      });
+      ab.hidden = arr.length >= 2;
+    };
+    fi.onchange = async () => {
+      const f = fi.files[0]; fi.value = ""; if (!f) return;
+      try { arr.push(await gambarKecil(f)); drafG[r.id] = arr; paparG(); } catch (e) { toast("Gambar tidak dapat digunakan. Cuba gambar lain atau yang lebih kecil."); }
+    };
+    paparG();
     const sv = mk("button", "btnsm", "Simpan tindakan"); sv.type = "button";
     sv.onclick = () => {
       const bt = writeBatch(db), tx = ta.value.trim(), lbl = r.jenis === "Lain-lain" && r.jenisLain ? r.jenisLain : r.jenis;
-      bt.update(doc(db, "aduan", r.id), { tindakan: tx, tindakanOleh: (auth.currentUser || {}).email || "", tindakanMasa: serverTimestamp() });
-      if (r.rujukan) bt.set(doc(db, "status", r.rujukan), { tindakan: tx, status: sel.value, jenis: lbl || "", kemaskini: serverTimestamp() }, { merge: true });
-      bt.commit().then(() => { delete draf[r.id]; toast("Tindakan disimpan"); }).catch(e => toast(e && e.code === "permission-denied" ? "Akaun anda tiada kebenaran mengisi tindakan. Hubungi pentadbir." : "Tindakan tidak dapat disimpan"));
+      bt.update(doc(db, "aduan", r.id), { tindakan: tx, tindakanGambar: arr, tindakanOleh: (auth.currentUser || {}).email || "", tindakanMasa: serverTimestamp() });
+      if (r.rujukan) {
+        bt.set(doc(db, "status", r.rujukan), { tindakan: tx, jumlahGambar: arr.length, status: sel.value, jenis: lbl || "", kemaskini: serverTimestamp() }, { merge: true });
+        if (arr.length) bt.set(doc(db, "tindakan_foto", r.rujukan), { gambar: arr, oleh: (auth.currentUser || {}).email || "", masa: serverTimestamp() }); else bt.delete(doc(db, "tindakan_foto", r.rujukan));
+      }
+      bt.commit().then(() => { delete draf[r.id]; delete drafG[r.id]; toast("Tindakan disimpan"); }).catch(e => toast(e && e.code === "permission-denied" ? "Akaun anda tiada kebenaran mengisi tindakan. Hubungi pentadbir." : "Tindakan tidak dapat disimpan"));
     };
     const del = mk("button", "btndel", "Padam laporan"); del.type = "button";
     del.onclick = () => mintaPadam(r, () => {
-      const bt = writeBatch(db); bt.delete(doc(db, "aduan", r.id)); if (r.rujukan) bt.delete(doc(db, "status", r.rujukan));
+      const bt = writeBatch(db); bt.delete(doc(db, "aduan", r.id)); if (r.rujukan) { bt.delete(doc(db, "status", r.rujukan)); bt.delete(doc(db, "tindakan_foto", r.rujukan)); }
       bt.commit().then(() => toast("Laporan dipadam")).catch(e => toast(e && e.code === "permission-denied" ? "Akaun anda tiada kebenaran memadam laporan. Hubungi pentadbir." : "Laporan tidak dapat dipadam"));
     });
     const acts = mk("div", "acts"); acts.append(sv, del);
-    b.append(sel, lt, ta, acts);
+    const gn = mk("div", "gnote", "Gambar tindakan dipaparkan kepada pelapor pada tab Semak status."); const gr = mk("div", "acts"); gr.append(ab, fi);
+    b.append(sel, lt, ta, gl, gw, gr, gn, acts);
     if (r.tindakanOleh) b.append(mk("div", "m", "Dikemas kini oleh " + r.tindakanOleh + (r.tindakanMasa && r.tindakanMasa.toDate ? " pada " + r.tindakanMasa.toDate().toLocaleString("ms-MY") : "")));
     el.append(b); box.append(el);
   });
